@@ -1,0 +1,57 @@
+"""
+model.py — Train and save the intent classifier for the chatbot
+Task 13: Context-Aware AI Chatbot using NLP
+"""
+
+import json
+import random
+import joblib
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+
+from utils import preprocess
+
+
+def load_intents(filepath: str = "intents.json") -> dict:
+    with open(filepath, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def train(filepath: str = "intents.json"):
+    """
+    Build training corpus from intents.json and fit a
+    TF-IDF + Logistic Regression intent classifier.
+    Returns: (model, vectorizer, intents_data)
+    """
+    data = load_intents(filepath)
+
+    sentences, labels = [], []
+    for intent in data["intents"]:
+        for pattern in intent["patterns"]:
+            sentences.append(preprocess(pattern))
+            labels.append(intent["tag"])
+
+    if not sentences:
+        raise ValueError("No training patterns found in intents.json")
+
+    vectorizer = TfidfVectorizer(ngram_range=(1, 2))
+    X = vectorizer.fit_transform(sentences)
+
+    model = LogisticRegression(max_iter=300)
+    model.fit(X, labels)
+
+    # Persist artefacts
+    joblib.dump(model,      "model.pkl")
+    joblib.dump(vectorizer, "vectorizer.pkl")
+
+    print(f"✅ Model trained on {len(sentences)} patterns across {len(set(labels))} intents.")
+    return model, vectorizer, data
+
+
+def get_response(tag: str, intents_data: dict, city: str = "") -> str:
+    """Return a random response for a given intent tag."""
+    for intent in intents_data["intents"]:
+        if intent["tag"] == tag:
+            response = random.choice(intent["responses"])
+            return response.replace("{city}", city)
+    return "Sorry, I didn't understand that."
